@@ -7,7 +7,7 @@
 #include <linux/kernel.h>
 #include <linux/init.h>
 
-#define SYNAP_DRV_VERSION "3.0.0"
+#define SYNAP_DRV_VERSION "3.1.0"
 
 static int32_t __init synap_module_init(void)
 {
