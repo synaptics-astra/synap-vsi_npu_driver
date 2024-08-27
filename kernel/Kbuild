@@ -12,11 +12,19 @@ EXTRA_CFLAGS += -I$(src)/src \
 
 EXTRA_CFLAGS += -I$(src)/../lib/ta_interface -I$(src)/../lib/ebg_file
 
+#For linux_5_4, we may drop it in the feature
 TEE_INC_PATH += -I$(srctree)/drivers/soc/berlin/modules/tzd/tee/client_api \
                 -I$(srctree)/drivers/soc/berlin/modules/tzd/tee/common \
                 -I$(srctree)/drivers/soc/berlin/modules/tzd/tz/common \
                 -I$(srctree)/drivers/soc/berlin/modules/tzd/include \
                 -I$(srctree)/drivers/soc/berlin/modules/tzd
+
+#For linux_5_15
+TEE_INC_PATH += -I$(srctree)/drivers/synaptics/soc/berlin/modules/tzd/tee/client_api \
+                -I$(srctree)/drivers/synaptics/soc/berlin/modules/tzd/tee/common \
+                -I$(srctree)/drivers/synaptics/soc/berlin/modules/tzd/tz/common \
+                -I$(srctree)/drivers/synaptics/soc/berlin/modules/tzd/include \
+                -I$(srctree)/drivers/synaptics/soc/berlin/modules/tzd
 
 ION_INC_PATH += -I$(srctree)/drivers/staging/android/ion
 
