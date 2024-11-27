@@ -31,20 +31,11 @@
 #include <linux/stat.h>
 #include <linux/fs.h>
 #include <linux/errno.h>
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0))
-#include <linux/kernel_read_file.h>
-#endif
 
 #include <linux/mod_devicetable.h>
+#include <linux/firmware.h>
 
-#define SYNAPTA_NAME "libsynap.ta"
-static char *ta_path;
-module_param(ta_path, charp, 0000);
-MODULE_PARM_DESC(ta_path, "ta path");
-
-//ta_path string len refer to string param max len
-//param_set_charp() in kernel/params.c
-#define TA_PATH_LEN_MAX 1024
+#define SYNAPTA_NAME "ta/libsynap.ta"
 
 #define SYNAP_HARDWARE_IRQ_TIMEOUT 40000
 
@@ -272,47 +263,23 @@ static struct synap_network* synap_alloc_network(struct synap_file *inst,
 }
 
 #ifndef CONFIG_OPTEE
-static bool synap_load_ta(struct synap_ta *ta)
+static bool synap_load_ta(struct synap_ta *ta, struct device *dev)
 {
     bool ret;
-
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5,10,0)
-    loff_t size = 0;
-#else
-    size_t size = 0;
-#endif
-    char synap_ta_path[TA_PATH_LEN_MAX] = {0};
-    void *ta_data = NULL;
+    const struct firmware *fw = NULL;
 
     LOG_ENTER();
-
     if (!ta) return false;
 
-    if (!ta_path || !strlen(ta_path) ||
-        (strlen(ta_path) >= (TA_PATH_LEN_MAX - strlen(SYNAPTA_NAME) - 1))) {
-        KLOGE("failed to load ta from %s", ta_path);
+    if (request_firmware(&fw, SYNAPTA_NAME, dev) != 0) {
+        KLOGE("failed to open ta from %s", SYNAPTA_NAME);
         return false;
     }
 
-    strcat(synap_ta_path, ta_path);
-    strcat(synap_ta_path, "/");
-    strcat(synap_ta_path, SYNAPTA_NAME);
+    ret = synap_ca_load_ta(ta->ca, (void *)fw->data, fw->size);
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5,10,0)
-    if (kernel_read_file_from_path(synap_ta_path, &ta_data, &size, 0, READING_FIRMWARE) < 0) {
-#else
-    if (kernel_read_file_from_path(synap_ta_path, 0, &ta_data, INT_MAX, &size, READING_FIRMWARE) < 0) {
-#endif
-        KLOGE("failed to open ta from %s", synap_ta_path);
-        return false;
-    }
+    release_firmware(fw);
 
-    KLOGI("libsyapta size=%d", size);
-
-    ret = synap_ca_load_ta(ta->ca, ta_data, size);
-
-    vfree(ta_data);
-    
     return ret;
 }
 #endif
@@ -391,7 +358,7 @@ static struct synap_ta * synap_init_ta(struct synap_device *dev)
     }
 
 #ifndef CONFIG_OPTEE
-    if (!synap_load_ta(ta)) {
+    if (!synap_load_ta(ta, &dev->pdev->dev)) {
         synap_finalize_ta(ta);
         return NULL;
     }
