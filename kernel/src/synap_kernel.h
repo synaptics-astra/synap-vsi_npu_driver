@@ -190,4 +190,6 @@ int32_t synap_kernel_module_init(void);
 
 void synap_kernel_module_exit(void);
 
+ssize_t synap_drv_read(struct file *file, char *buffer, size_t length, loff_t *offset);
+
 extern const struct attribute_group *synap_device_groups[];

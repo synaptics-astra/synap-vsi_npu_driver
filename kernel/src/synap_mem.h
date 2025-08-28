@@ -1,12 +1,15 @@
 #pragma once
 
 #include "synap_kernel.h"
+#include "kernel_compatibility.h"
 #include <linux/types.h>
 #include <linux/device.h>
 #include "ca/synap_ta_cmd.h"
 #include <linux/scatterlist.h>
-#include <linux/version.h>
 #include <linux/dma-buf.h>
+#include <linux/module.h>
+
+MODULE_IMPORT_NS(DMA_BUF);
 
 struct synap_mem {
     struct synap_device *owner;
@@ -17,9 +20,7 @@ struct synap_mem {
     u64 offset;
 
     void* dmabuf_vaddr;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5,15,0)
     struct dma_buf_map dmabuf_map;
-#endif
 };
 
 typedef enum {

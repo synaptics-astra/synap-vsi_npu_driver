@@ -3,8 +3,7 @@
 #include "synap_kernel_ca.h"
 #include "synap_mem.h"
 #include <linux/slab.h>
-#include <linux/version.h>
-
+#include <linux/vmalloc.h>
 
 bool synap_profile_parse_layers(void* model_buffer, size_t model_size,
                                 struct ebg_file_public_data *pd,
@@ -58,9 +57,7 @@ bool synap_profile_get_layers_data(struct synap_network *network)
 {
     u32 i, j;
     void *op_va;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5,15,0)
     struct dma_buf_map map;
-#endif
     struct synap_profile_layer *layers = network->layer_profile;
     struct dma_buf *dmabuf = network->profile_operation->dmabuf;
 
@@ -69,22 +66,14 @@ bool synap_profile_get_layers_data(struct synap_network *network)
     if (dma_buf_begin_cpu_access(dmabuf, DMA_BIDIRECTIONAL) != 0) {
         return false;
     }
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5,15,0)
-    op_va = dma_buf_vmap(dmabuf);
-    if (op_va == NULL) {
-        KLOGE("op buffer kmap failed.");
-        dma_buf_end_cpu_access(dmabuf, DMA_BIDIRECTIONAL);
-        return false;
-    }
-#else
-    if (dma_buf_vmap(dmabuf, &map) < 0) {
+
+    if (compatible_dma_buf_vmap(dmabuf, &map) < 0) {
         KLOGE("op buffer kmap failed.");
         dma_buf_end_cpu_access(dmabuf, DMA_BIDIRECTIONAL);
         return false;
     }
 
     op_va = map.vaddr;
-#endif
 
     for (j = 0; j < network->layer_count; j++) {
         layers[j].cycle = 0;
@@ -115,11 +104,7 @@ bool synap_profile_get_layers_data(struct synap_network *network)
               layers[j].execution_time, layers[j].byte_read, layers[j].byte_write);
     }
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5,15,0)
-    dma_buf_vunmap(dmabuf, op_va);
-#else
-    dma_buf_vunmap(dmabuf, &map);
-#endif
+    compatible_dma_buf_vunmap(dmabuf, &map);
 
     dma_buf_end_cpu_access(dmabuf, DMA_BIDIRECTIONAL);
 
@@ -156,6 +141,7 @@ void synap_profile_operation_dump(struct synap_network *network)
     u32 i;
     void *op_va;
     struct dma_buf *dmabuf = network->profile_operation->dmabuf;
+    struct dma_buf_map map;
 
     if (!dmabuf) return;
 
@@ -163,12 +149,13 @@ void synap_profile_operation_dump(struct synap_network *network)
         return;
     }
 
-    op_va = dma_buf_vmap(dmabuf);
-    if (op_va == NULL) {
+    if (compatible_dma_buf_vmap(dmabuf, &map) < 0) {
         KLOGE("op buffer kmap failed.");
         dma_buf_end_cpu_access(dmabuf, DMA_BIDIRECTIONAL);
         return;
     }
+
+    op_va = map.vaddr;
 
     KLOGD("|------------------------------------------------------------|");
     KLOGD("| op_type | op_layer_idx | op_cycle | byte_read | byte_write |");
@@ -183,7 +170,7 @@ void synap_profile_operation_dump(struct synap_network *network)
     }
     KLOGD("|------------------------------------------------------------|");
 
-    dma_buf_vunmap(dmabuf, op_va);
+    compatible_dma_buf_vunmap(dmabuf, &map);
     dma_buf_end_cpu_access(dmabuf, DMA_BIDIRECTIONAL);
 }
 
