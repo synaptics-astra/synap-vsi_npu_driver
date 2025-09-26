@@ -184,6 +184,10 @@ bool ebg_file_get_code_area(struct ebg_file_public_data *clear_data,
 /// for the given model, this assumes MMU in 4K mode and all areas mapped as 4K pages
 bool ebg_file_get_page_table_pages(struct ebg_file_public_data *pd, size_t *pages);
 
+uint8_t *read_area(uint8_t *addr, struct ebg_file_memory_area *area);
+bool read_header(uint8_t *addr, struct ebg_file_header *header, uint8_t **next);
+uint8_t *read_metadata(uint8_t *addr, struct ebg_file_metadata *metadata);
+
 #ifdef __cplusplus
 }
 #endif

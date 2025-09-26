@@ -4,8 +4,12 @@
 #pragma once
 
 #include <linux/kernel.h>
-
+#include <linux/version.h>
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
+#include <linux/stdarg.h>
+#else
 #include <stdarg.h>
+#endif
 
 static inline void synap_print(const char* level, const char* function, int line, const char *msg, ...)
 {

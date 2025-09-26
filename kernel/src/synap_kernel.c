@@ -24,7 +24,6 @@
 #include <linux/time.h>
 #include <linux/list.h>
 #include <linux/vmalloc.h>
-#include <linux/version.h>
 #include <linux/moduleparam.h>
 
 #include <asm/uaccess.h>
@@ -38,6 +37,14 @@
 #define SYNAPTA_NAME "ta/libsynap.ta"
 
 #define SYNAP_HARDWARE_IRQ_TIMEOUT 40000
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
+#define RET void
+#define RETURN
+#else
+#define RET int32_t
+#define RETURN return 0
+#endif
 
 union synap_ioctl_arg {
     struct synap_set_network_io_data set_data;
@@ -1472,17 +1479,13 @@ static int32_t synap_power_off(struct platform_device *pdev)
     return 0;
 }
 
-static int32_t synap_platform_remove(struct platform_device *pdev) {
+static RET synap_platform_remove(struct platform_device *pdev) {
 
     struct synap_device *synap_device;
 
     LOG_ENTER();
 
     synap_device = platform_get_drvdata(pdev);
-
-    if (!synap_device) {
-        return -EFAULT;
-    }
 
     if (synap_device->misc_registered) {
         misc_deregister(&synap_device->misc_dev);
@@ -1497,7 +1500,7 @@ static int32_t synap_platform_remove(struct platform_device *pdev) {
     mutex_destroy(&synap_device->hw_mutex);
     mutex_destroy(&synap_device->files_mutex);
 
-    return 0;
+    RETURN;
 }
 
 static int32_t synap_platform_probe(struct platform_device *pdev)

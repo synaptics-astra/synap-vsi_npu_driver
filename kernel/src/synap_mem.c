@@ -7,6 +7,7 @@
 #include <linux/slab.h>
 #include <linux/fs.h>
 #include <linux/swap.h>
+#include <linux/vmalloc.h>
 
 #include "synap_kernel_log.h"
 #include "synap_mem.h"
@@ -213,9 +214,9 @@ struct synap_mem *synap_mem_wrap_userbuffer(u64 addr, size_t size) {
     }
 
     do {
-        r = get_user_pages(start_addr + pinned * PAGE_SIZE,
+        r = compatible_get_user_pages(start_addr + pinned * PAGE_SIZE,
                            num_pages - pinned,
-                           0, pages + pinned, NULL);
+                           0, pages + pinned);
         if (r < 0) {
             release_pages(pages, pinned);
             vfree(pages);
@@ -408,19 +409,14 @@ void* synap_mem_map_dmabuf_vaddr(struct synap_mem* mem)
     }
 
     mem->dmabuf_vaddr = NULL;
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5,15,0)
-    mem->dmabuf_vaddr = dma_buf_vmap(mem->dmabuf);
-#else
-    if (dma_buf_vmap(mem->dmabuf, &mem->dmabuf_map) >= 0) {
-        mem->dmabuf_vaddr = mem->dmabuf_map.vaddr;
+    if (compatible_dma_buf_vmap(mem->dmabuf, &mem->dmabuf_map) >= 0 ) {
+	    mem->dmabuf_vaddr = mem->dmabuf_map.vaddr;
     }
-#endif
-
     if (mem->dmabuf_vaddr == NULL) {
         KLOGE("dmabuf kmap failed.");
     }
 
-    return mem->dmabuf_vaddr;
+    return mem->dmabuf_map.vaddr;
 }
 
 void synap_mem_unmap_dmabuf_vaddr(struct synap_mem* mem)
@@ -428,11 +424,7 @@ void synap_mem_unmap_dmabuf_vaddr(struct synap_mem* mem)
     if (!mem || !mem->dmabuf_vaddr) {
         return;
     }
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5,15,0)
-    dma_buf_vunmap(mem->dmabuf, mem->dmabuf_vaddr);
-#else
-    dma_buf_vunmap(mem->dmabuf, &mem->dmabuf_map);
-#endif
+    compatible_dma_buf_vunmap(mem->dmabuf, &mem->dmabuf_map);
 
     dma_buf_end_cpu_access(mem->dmabuf, DMA_BIDIRECTIONAL);
 }
