@@ -204,7 +204,7 @@ struct synap_mem *synap_mem_wrap_userbuffer(u64 addr, size_t size) {
     u64 start_addr;
 
     struct page **pages;
-    struct synap_mem *mem;
+    struct synap_mem *mem=NULL;
 
     pages = synap_mem_alloc_pages(addr, size, &start_addr, &num_pages);
 
@@ -214,13 +214,18 @@ struct synap_mem *synap_mem_wrap_userbuffer(u64 addr, size_t size) {
     }
 
     do {
+        if (mmap_read_lock_killable(current->mm)) {
+            KLOGE("unable to lock mm");
+            release_pages(pages, pinned);
+            goto free_pages;
+        }
         r = compatible_get_user_pages(start_addr + pinned * PAGE_SIZE,
                            num_pages - pinned,
                            0, pages + pinned);
+        mmap_read_unlock(current->mm);
         if (r < 0) {
             release_pages(pages, pinned);
-            vfree(pages);
-            return NULL;
+            goto free_pages;
         }
 
         pinned += r;
@@ -230,12 +235,12 @@ struct synap_mem *synap_mem_wrap_userbuffer(u64 addr, size_t size) {
     mem = synap_mem_wrap_pages(pages, num_pages, addr - start_addr, size);
 
     if (!mem) {
-        release_pages(pages, pinned);
-        vfree(pages);
         KLOGE("unable to allocate mem struct");
-        return NULL;
+        release_pages(pages, pinned);
+        goto free_pages;
     }
 
+free_pages:
     vfree(pages);
 
     return mem;
